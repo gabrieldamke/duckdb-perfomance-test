@@ -1,0 +1,7 @@
+*.csv
+*.parquet
+*.jsonl
+*.db
+*.duckdb
+outputs/
+results/

@@ -1,0 +1,25 @@
+{
+  "system": {
+    "platform": "Windows-11-10.0.26100-SP0",
+    "python_version": "3.12.10",
+    "hostname": "Gabriel",
+    "cpu": {},
+    "memory_gb": 31.625,
+    "boot_time": 1764349733.9514503,
+    "logical_cpus": 16,
+    "physical_cpus": 10
+  },
+  "args": {
+    "dataset_sizes": "1000000,5000000,10000000",
+    "formats": "csv,jsonl,parquet",
+    "threads": 8,
+    "load_runs": 3,
+    "query_runs": 5,
+    "output_dir": "benchmark_output",
+    "seed": 42,
+    "drop_cache_cmd": null,
+    "cpu_affinity": null,
+    "overwrite": false
+  },
+  "duckdb_version": "1.4.0"
+}
