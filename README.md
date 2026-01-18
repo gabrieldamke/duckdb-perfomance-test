@@ -1,4 +1,4 @@
-duckdb-performance-test
+﻿duckdb-performance-test
 =======================
 
 This repository implements the full experimental harness described in the benchmark spec.  
@@ -68,55 +68,70 @@ Implemented by `write_materializations`:
 ----------------------------------------------------------------------
 Section D – Workloads
 ----------------------------------------------------------------------
-Two phases per dataset × format:
+Two experiments per dataset - format (select via `--query-mode`):
 
-1. Load/Ingest
+1. Query-over-files (format benchmark)
    ```
-   CREATE OR REPLACE TABLE t AS SELECT * FROM read_f('path');
+   SELECT ... FROM read_f('path');
    ```
    where `read_f` is `read_csv_auto`, `read_json_auto`, or `read_parquet`.
-   Metrics captured: elapsed wall time + peak RSS (psutil sampler @10 ms).
+   Measures parser/decompression/I/O/scan and pushdown/pruning behavior.
+   A view `v` is created once per dataset/format with canonical CASTs to keep schema identical across formats.
+   Plans are stored under `artifacts/N*/<format>/plans/over_files`.
 
-2. Query Processing
+2. Ingest + in-memory queries (pipeline benchmark)
+   ```
+   CREATE OR REPLACE TABLE t AS SELECT * FROM read_f('path');
+   SELECT ... FROM t;
+   ```
+   Load metrics capture elapsed wall time + peak RSS (psutil sampler @10 ms).
+   Ingest uses the same canonical CASTs to keep schemas aligned across formats.
+   The file is not scanned during queries; they run on the DuckDB table.
+   Plans are stored under `artifacts/N*/<format>/plans/in_memory`.
+
+Query workload (same in both experiments)
    - Q1 Aggregation: `GROUP BY category`.
    - Q2 Filter (10% / 1% selectivity) on `value`.
    - Q3 Top-k ordering (`ORDER BY value DESC LIMIT 1000`).
    - Q4 Join against a dimension table `d(group_id, weight)` of ~1k rows.
    - Each query runs once as warm-up, then `--query-runs` timed repetitions with random order
      shuffling to limit temporal bias.
-   - Query plans are materialized via `EXPLAIN` under `artifacts/N*/<format>/plans`.
-
 ----------------------------------------------------------------------
 Section E – Measurement Protocol
 ----------------------------------------------------------------------
 - Timing uses `time.perf_counter_ns()` (nanosecond resolution); stored as milliseconds.
 - Memory sampling polls `psutil.Process.rss` every 10 ms to approximate peak usage.
 - Cache states:
-  - `--load-runs` loops enforce cold cache (optionally combined with `--drop-cache-cmd`).
-  - Queries run under warm-cache after the final load.
-- Randomization: query order is reshuffled per repetition.
+  - `--load-runs` loops enforce cold cache for ingest (optionally combined with `--drop-cache-cmd`).
+  - `--drop-cache-strict` turns cache drops into a hard error instead of a warning.
+  - Query-over-files reads directly from the files; cache state depends on the OS and any cache drop policy.
+  - In-memory queries run after the final load on the DuckDB table.
+- Randomization: query order is reshuffled per repetition with deterministic seeds; format order is shuffled per dataset.
 - Threading: bound by `--threads`.
 - Outliers: detected during analysis using IQR (1.5× rule) per phase/dataset/format/query group.
 - Logging: every measured block emits a JSON line to `benchmark_output/metrics.jsonl`.
+- Safety: if `metrics.jsonl` already exists, the run fails unless you use `--append` or `--overwrite`.
 
 ----------------------------------------------------------------------
 Section F – Statistical Analysis
 ----------------------------------------------------------------------
 `src/analysis.py` produces:
-- Record-level augmentation with Cohen’s d and speedup vs. CSV baseline.
+- Record-level augmentation with Cohen's d and speedup vs. CSV baseline.
 - Outlier flags (`iqr_outlier`).
-- Aggregated stats (mean/median/std/95% CI) grouped by phase, dataset size, format, query,
+- Paired t-tests with Holm-Bonferroni adjusted p-values (`p_value_adj`).
+- Run isolation by `run_id`; use `--run-id` to select a single run or get per-run subfolders when multiple run_ids exist.
+- Aggregated stats (mean/median/std/95% CI) grouped by run_id, phase, experiment, dataset size, format, query,
   and selectivity.
-- Geometric mean speedups (`geomean_speedups.csv`) per phase/query/dataset/format.
+- Geometric mean speedups (`geomean_speedups.csv`) per run_id/phase/experiment/query/dataset/format.
 - Optional plots (bar charts/violin) when Matplotlib/Seaborn are installed (`--plots`).
 
 ----------------------------------------------------------------------
 Section G – Outputs & Reporting
 ----------------------------------------------------------------------
 Artifacts (per run):
-- `benchmark_output/metrics.jsonl` – raw measurements.
-- `benchmark_output/meta.json` – hardware snapshot + CLI args.
-- `benchmark_output/artifacts/...` – generated files, plan dumps, file sizes.
+- `benchmark_output/metrics.jsonl` - raw measurements (includes `experiment` and `run_id` labels).
+- `benchmark_output/meta.json` - hardware snapshot + CLI args (includes `run_id`).
+- `benchmark_output/artifacts/...` - generated files, plan dumps (per experiment), file sizes.
 - `benchmark_output/analysis/summary.csv` – aggregated stats.
 - `benchmark_output/analysis/metrics_enriched.parquet` – metrics with speedups/effect sizes/outlier flags.
 - `benchmark_output/analysis/geomean_speedups.csv` – geometric speedups per group.
@@ -139,7 +154,7 @@ preferred for closer parity with the Ubuntu spec, but native runs are supported.
    ```
 3) Run the benchmark (single line for PowerShell/CMD):
    ```
-   .\.venv\Scripts\python.exe src\benchmark.py --dataset-sizes 1000000,5000000,10000000 --formats csv,jsonl,parquet --threads 8 --load-runs 3 --query-runs 5 --output-dir benchmark_output
+   .\.venv\Scripts\python.exe src\benchmark.py --dataset-sizes 1000000,5000000,10000000 --formats csv,jsonl,parquet --threads 8 --load-runs 3 --query-runs 5 --query-mode both --output-dir benchmark_output
    ```
    - Drop-cache automation is Linux-only; on Windows you typically run without cache flushes or reboot
      between cold-cache repetitions if needed.
@@ -166,6 +181,7 @@ Section H – Reproducibility Checklist
      --threads 8 \
      --load-runs 3 \
      --query-runs 5 \
+     --query-mode both \
      --output-dir benchmark_output
    ```
 5. Analyze:
@@ -180,3 +196,5 @@ Section H – Reproducibility Checklist
 Everything above satisfies the experimental spec; adjust CLI knobs (dataset sizes, threads, cache
 flush command, affinity) to match the exact environment (local PC vs. VPS). Document storage type
 (SATA/NVMe) and any deviations directly in the report using the collected meta.json snapshot.
+
+

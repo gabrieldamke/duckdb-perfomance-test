@@ -5,3 +5,4 @@
 *.duckdb
 outputs/
 results/
+.venv/

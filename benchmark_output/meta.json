@@ -1,11 +1,12 @@
 {
+  "run_id": "b2a4579685c64e269f01bd02ac2955df",
   "system": {
-    "platform": "Windows-11-10.0.26100-SP0",
-    "python_version": "3.12.10",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python_version": "3.12.8",
     "hostname": "Gabriel",
     "cpu": {},
     "memory_gb": 31.625,
-    "boot_time": 1764349733.9514503,
+    "boot_time": 1768066377.7269008,
     "logical_cpus": 16,
     "physical_cpus": 10
   },
@@ -14,12 +15,21 @@
     "formats": "csv,jsonl,parquet",
     "threads": 8,
     "load_runs": 3,
-    "query_runs": 5,
+    "query_runs": 7,
+    "query_mode": "both",
     "output_dir": "benchmark_output",
     "seed": 42,
+    "data_profile": "uniform",
     "drop_cache_cmd": null,
-    "cpu_affinity": null,
-    "overwrite": false
+    "drop_cache_strict": false,
+    "cpu_affinity": "0-7",
+    "append": false,
+    "overwrite": true
   },
-  "duckdb_version": "1.4.0"
+  "data_profile": "uniform",
+  "duckdb_version": "1.4.0",
+  "numpy_version": "1.26.4",
+  "pandas_version": "2.2.3",
+  "pyarrow_version": "17.0.0",
+  "psutil_version": "6.0.0"
 }
